@@ -1,0 +1,15 @@
+# Python & Virtual Environment
+__pycache__/
+*.py[cod]
+venv/
+.venv/
+env/
+
+# Environment Variables & IDE
+.env
+.vscode/
+.idea/
+*.DS_Store
+
+# Arsip ZIP hasil build lokal
+*.zip

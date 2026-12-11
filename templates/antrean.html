@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% block title %}Antrean Pesanan - KopiNara POS{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <h4 class="fw-bold mb-0"><i class="bi bi-list-check me-2"></i>Antrean & Status Pesanan</h4>
+  <a href="{{ url_for('pos') }}" class="btn btn-sm btn-kopi"><i class="bi bi-plus-circle me-1"></i>Transaksi Baru</a>
+</div>
+
+<div class="row g-3">
+  {% for o in orders %}
+  <div class="col-md-6 col-lg-4">
+    <div class="card card-kopi p-3 h-100">
+      <div class="d-flex justify-content-between align-items-center border-bottom pb-2 mb-2">
+        <div>
+          <strong class="d-block">{{ o.kode_trx }}</strong>
+          <small class="text-muted">{{ o.tanggal_trx }} • {{ o.tipe_pesanan }}</small>
+        </div>
+        {% set badge_cls = {'Diproses':'warning text-dark', 'Siap Disajikan':'info text-dark', 'Selesai':'success', 'Dibatalkan':'danger'} %}
+        <span class="badge bg-{{ badge_cls.get(o.status_pesanan, 'secondary') }}">{{ o.status_pesanan }}</span>
+      </div>
+
+      <ul class="list-unstyled small mb-3">
+        {% for d in order_details.get(o.id, []) %}
+        <li class="mb-1">
+          <strong>{{ d.qty }}x</strong> {{ d.nama_produk }}
+          {% if d.catatan and d.catatan != '-' %}<span class="text-muted">({{ d.catatan }})</span>{% endif %}
+        </li>
+        {% endfor %}
+      </ul>
+
+      <div class="mt-auto pt-2 border-top">
+        {% if o.status_pesanan in ('Diproses', 'Siap Disajikan') %}
+        <form method="POST" action="{{ url_for('update_status_antrean', trx_id=o.id) }}" class="d-flex gap-2">
+          <select name="status_pesanan" class="form-select form-select-sm">
+            <option value="Diproses" {% if o.status_pesanan == 'Diproses' %}selected{% endif %}>Diproses</option>
+            <option value="Siap Disajikan" {% if o.status_pesanan == 'Siap Disajikan' %}selected{% endif %}>Siap Disajikan</option>
+            <option value="Selesai">Selesai</option>
+            <option value="Dibatalkan">Dibatalkan (Kembalikan Stok)</option>
+          </select>
+          <button type="submit" class="btn btn-sm btn-kopi">Simpan</button>
+        </form>
+        {% else %}
+        <div class="d-flex justify-content-between align-items-center small text-muted">
+          <span>Status final terkunci.</span>
+          <a href="{{ url_for('struk', trx_id=o.id) }}" class="btn btn-xs btn-outline-secondary">Lihat Struk</a>
+        </div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+{% endblock %}

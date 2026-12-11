@@ -1,0 +1,302 @@
+{% extends "base.html" %}
+{% block title %}Dashboard & Laporan Owner - KopiNara POS{% endblock %}
+{% block content %}
+<div
+  class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+  <div>
+    <h4 class="fw-bold mb-0"><i class="bi bi-graph-up-arrow me-2"></i>Dashboard
+      Pemilik & Laporan Penjualan</h4>
+    <small class="text-muted"></small>
+  </div>
+  <div class="d-flex gap-2">
+    <a
+      href="{{ url_for('laporan', tgl_mulai=today_str, tgl_selesai=today_str) }}"
+      class="btn btn-sm btn-outline-secondary">Hari Ini</a>
+    <a
+      href="{{ url_for('laporan', tgl_mulai=seven_days_ago_str, tgl_selesai=today_str) }}"
+      class="btn btn-sm btn-outline-secondary">7 Hari Terakhir</a>
+    <a
+      href="{{ url_for('export_laporan_csv', tgl_mulai=tgl_mulai, tgl_selesai=tgl_selesai) }}"
+      class="btn btn-sm btn-success">
+      <i class="bi bi-file-earmark-spreadsheet me-1"></i>Ekspor CSV
+    </a>
+  </div>
+</div>
+
+<!-- Filter Periode & Pencarian -->
+<div class="card card-kopi p-3 mb-4">
+  <form method="GET" action="{{ url_for('laporan') }}"
+    class="row g-2 align-items-end">
+    <div class="col-md-2">
+      <label class="form-label small fw-semibold mb-1">Dari Tanggal</label>
+      <input type="date" name="tgl_mulai" value="{{ tgl_mulai }}"
+        class="form-control form-control-sm">
+    </div>
+    <div class="col-md-2">
+      <label class="form-label small fw-semibold mb-1">Sampai Tanggal</label>
+      <input type="date" name="tgl_selesai" value="{{ tgl_selesai }}"
+        class="form-control form-control-sm">
+    </div>
+    <div class="col-md-3">
+      <label class="form-label small fw-semibold mb-1">Cari Kode Trx /
+        Kasir</label>
+      <input type="text" name="q" value="{{ q }}"
+        placeholder="Mis. TRX-SEED / Rina" class="form-control form-control-sm">
+    </div>
+    <div class="col-md-2">
+      <label class="form-label small fw-semibold mb-1">Status</label>
+      <select name="status" class="form-select form-select-sm">
+        <option value>Semua Status</option>
+        {% for st in ['Diproses', 'Siap Disajikan', 'Selesai', 'Dibatalkan'] %}
+        <option value="{{ st }}" {% if f_status == st %}selected{% endif %}>{{
+          st }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-md-2">
+      <label class="form-label small fw-semibold mb-1">Tipe</label>
+      <select name="tipe" class="form-select form-select-sm">
+        <option value>Semua Tipe</option>
+        <option value="Dine-In" {% if f_tipe == 'Dine-In' %}selected{% endif
+          %}>Dine-In</option>
+        <option value="Takeaway" {% if f_tipe == 'Takeaway' %}selected{% endif
+          %}>Takeaway</option>
+      </select>
+    </div>
+    <div class="col-md-1">
+      <button type="submit" class="btn btn-sm btn-kopi w-100"><i
+          class="bi bi-funnel"></i> Filter</button>
+    </div>
+  </form>
+</div>
+
+<!-- Kartu Ringkasan (Hasil Stored Procedure sp_rekap_omset_periode) -->
+<div class="row g-3 mb-4">
+  <div class="col-md-4">
+    <div class="card card-kopi p-3 border-start border-4 border-success">
+      <small class="text-muted fw-semibold">Total Omset Bersih
+        (Non-Batal)</small>
+      <h3 class="fw-bold text-success mb-0 mt-1">{{ rekap.total_omset|rupiah
+        }}</h3>
+    </div>
+  </div>
+  <div class="col-md-4">
+    <div class="card card-kopi p-3 border-start border-4 border-primary">
+      <small class="text-muted fw-semibold">Jumlah Transaksi Valid</small>
+      <h3 class="fw-bold text-primary mb-0 mt-1">{{ rekap.total_transaksi }}
+        Transaksi</h3>
+    </div>
+  </div>
+  <div class="col-md-4">
+    <div class="card card-kopi p-3 border-start border-4 border-warning">
+      <small class="text-muted fw-semibold">Rata-Rata Nilai Struk (AVG)</small>
+      <h3 class="fw-bold text-dark mb-0 mt-1">{{
+        rekap.rata_rata_transaksi|rupiah }}</h3>
+    </div>
+  </div>
+</div>
+
+<!-- Grafik Tren Harian & Komposisi Pesanan -->
+<div class="row g-4 mb-4">
+  <div class="col-lg-8">
+    <div class="card card-kopi p-3 h-100">
+      <h6 class="fw-bold mb-3">Tren Omset Harian</h6>
+      <canvas id="omsetChart" height="110"></canvas>
+    </div>
+  </div>
+  <div class="col-lg-4">
+    <div class="card card-kopi p-3 h-100">
+      <h6 class="fw-bold mb-3">Komposisi Dine-In vs Takeaway</h6>
+      <canvas id="tipeChart" height="180"></canvas>
+    </div>
+  </div>
+</div>
+
+<!-- Rekap Agregasi Kategori (GROUP BY + HAVING + MIN/MAX/AVG/SUM/COUNT) & Menu Terlaris -->
+<div class="row g-4 mb-4">
+  <div class="col-lg-7">
+    <div class="card card-kopi p-3 h-100">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <h6 class="fw-bold mb-0">Rekap Penjualan per Kategori (GROUP BY &
+          HAVING)</h6>
+        <form method="GET" action="{{ url_for('laporan') }}"
+          class="d-flex align-items-center gap-1">
+          <input type="hidden" name="tgl_mulai" value="{{ tgl_mulai }}">
+          <input type="hidden" name="tgl_selesai" value="{{ tgl_selesai }}">
+          <label class="small text-muted">Min Qty:</label>
+          <input type="number" name="min_qty" value="{{ min_qty }}" min="1"
+            class="form-control form-control-sm" style="width: 70px;">
+          <button type="submit"
+            class="btn btn-xs btn-outline-secondary">Set</button>
+        </form>
+      </div>
+      <div class="table-responsive">
+        <table class="table table-sm table-hover align-middle small mb-0">
+          <thead class="table-light">
+            <tr>
+              <th>Kategori</th>
+              <th class="text-center">Trx</th>
+              <th class="text-center">Qty</th>
+              <th class="text-end">Min Harga</th>
+              <th class="text-end">Max Harga</th>
+              <th class="text-end">Avg Harga</th>
+              <th class="text-end">Pendapatan</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for rk in rekap_kategori %}
+            <tr>
+              <td class="fw-semibold">{{ rk.nama_kategori }}</td>
+              <td class="text-center">{{ rk.jumlah_transaksi }}</td>
+              <td class="text-center"><span class="badge bg-secondary">{{
+                  rk.total_qty }}</span></td>
+              <td class="text-end">{{ rk.harga_termurah|rupiah }}</td>
+              <td class="text-end">{{ rk.harga_termahal|rupiah }}</td>
+              <td class="text-end">{{ rk.harga_rata_rata|rupiah }}</td>
+              <td class="text-end fw-bold text-success">{{
+                rk.total_pendapatan|rupiah }}</td>
+            </tr>
+            {% else %}
+            <tr><td colspan="7" class="text-center text-muted py-3">Tidak ada
+                data kategori yang memenuhi filter.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-5">
+    <div class="card card-kopi p-3 h-100">
+      <h6 class="fw-bold mb-3">Top 5 Menu Terlaris (View v_performa_produk)</h6>
+      <div class="table-responsive">
+        <table class="table table-sm align-middle small mb-0">
+          <thead class="table-light">
+            <tr><th>Menu</th><th class="text-center">Terjual</th><th
+                class="text-end">Omset</th></tr>
+          </thead>
+          <tbody>
+            {% for m in menu_terlaris %}
+            <tr>
+              <td>
+                <div class="fw-semibold">{{ m.nama_produk }}</div>
+                <small class="text-muted">{{ m.nama_kategori }}</small>
+              </td>
+              <td class="text-center fw-bold">{{ m.total_terjual }} porsi</td>
+              <td class="text-end text-success fw-semibold">{{
+                m.total_pendapatan|rupiah }}</td>
+            </tr>
+            {% else %}
+            <tr><td colspan="3" class="text-center text-muted py-3">Belum ada
+                penjualan tercatat.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Tabel Riwayat Transaksi -->
+<div class="card card-kopi p-3">
+  <h6 class="fw-bold mb-3">Riwayat Transaksi ({{ daftar_transaksi|length }}
+    Data)</h6>
+  <div class="table-responsive">
+    <table class="table table-hover align-middle small mb-0">
+      <thead class="table-light">
+        <tr>
+          <th>Kode Trx</th>
+          <th>Waktu</th>
+          <th>Kasir</th>
+          <th>Tipe</th>
+          <th class="text-end">Total Bayar</th>
+          <th class="text-center">Status</th>
+          <th class="text-end">Aksi</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for t in daftar_transaksi %}
+        <tr>
+          <td class="fw-bold">{{ t.kode_trx }}</td>
+          <td>{{ t.tanggal_trx }}</td>
+          <td>{{ t.nama_kasir }}</td>
+          <td>{{ t.tipe_pesanan }}</td>
+          <td class="text-end fw-semibold">{{ t.total_bayar|rupiah }}</td>
+          <td class="text-center">
+            {% set b_cls = {'Diproses':'warning text-dark',
+            'Siap Disajikan':'info text-dark', 'Selesai':'success',
+            'Dibatalkan':'danger'} %}
+            <span
+              class="badge bg-{{ b_cls.get(t.status_pesanan, 'secondary') }}">{{
+              t.status_pesanan }}</span>
+          </td>
+          <td class="text-end">
+            <a href="{{ url_for('struk', trx_id=t.id) }}"
+              class="btn btn-xs btn-outline-primary">Struk</a>
+            {% if t.status_pesanan in ('Diproses', 'Siap Disajikan') %}
+            <form method="POST"
+              action="{{ url_for('owner_void_transaksi', trx_id=t.id) }}"
+              class="d-inline"
+              onsubmit="return confirm('Batalkan (Void) transaksi {{ t.kode_trx }}? Stok bahan baku akan dikembalikan otomatis.');">
+              <input type="hidden" name="tgl_mulai" value="{{ tgl_mulai }}">
+              <input type="hidden" name="tgl_selesai" value="{{ tgl_selesai }}">
+              <button type="submit"
+                class="btn btn-xs btn-outline-danger">Void</button>
+            </form>
+            {% endif %}
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="7" class="text-center text-muted py-3">Tidak ada
+            transaksi pada periode yang dipilih.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<script type="application/json" id="chartPayload">
+  {{ {
+    "labels": chart_labels,
+    "values": chart_values,
+    "dineIn": dine_in_count,
+    "takeaway": takeaway_count
+  }|tojson }}
+</script>
+{% endblock %}
+
+{% block extra_js %}
+<script
+  src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+<script>
+  const payload = JSON.parse(document.getElementById('chartPayload').textContent);
+
+  new Chart(document.getElementById('omsetChart'), {
+    type: 'line',
+    data: {
+      labels: payload.labels,
+      datasets: [{
+        label: 'Omset (Rp)',
+        data: payload.values,
+        borderColor: '#5c3a21',
+        backgroundColor: 'rgba(200, 138, 75, 0.2)',
+        fill: true,
+        tension: 0.3
+      }]
+    },
+    options: { responsive: true, plugins: { legend: { display: false } } }
+  });
+
+  new Chart(document.getElementById('tipeChart'), {
+    type: 'doughnut',
+    data: {
+      labels: ['Dine-In', 'Takeaway'],
+      datasets: [{
+        data: [payload.dineIn, payload.takeaway],
+        backgroundColor: ['#5c3a21', '#c88a4b']
+      }]
+    },
+    options: { responsive: true }
+  });
+</script>
+{% endblock %}

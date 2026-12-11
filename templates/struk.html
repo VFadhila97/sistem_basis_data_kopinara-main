@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% block title %}Struk {{ header.kode_trx }} - KopiNara POS{% endblock %}
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-md-5 col-lg-4">
+    <div class="card card-kopi p-4">
+      <div class="text-center border-bottom pb-3 mb-3">
+        <h5 class="fw-bold mb-0">KopiNara Coffee Shop</h5>
+        <small class="text-muted">Bandar Lampung • Struk Pembayaran Resmi</small>
+      </div>
+      <div class="small mb-3">
+        <div class="d-flex justify-content-between"><span>No. Transaksi:</span><strong>{{ header.kode_trx }}</strong></div>
+        <div class="d-flex justify-content-between"><span>Waktu:</span><span>{{ header.tanggal_trx }}</span></div>
+        <div class="d-flex justify-content-between"><span>Kasir:</span><span>{{ header.nama_kasir }}</span></div>
+        <div class="d-flex justify-content-between"><span>Tipe / Status:</span><span>{{ header.tipe_pesanan }} ({{ header.status_pesanan }})</span></div>
+        <div class="d-flex justify-content-between"><span>Pembayaran:</span><strong>{{ header.metode_pembayaran or 'Tunai' }}</strong></div>
+      </div>
+
+      <table class="table table-sm small border-top border-bottom">
+        <thead>
+          <tr><th>Menu</th><th class="text-center">Qty</th><th class="text-end">Subtotal</th></tr>
+        </thead>
+        <tbody>
+          {% for it in items %}
+          <tr>
+            <td>
+              {{ it.nama_produk }}
+              {% if it.catatan and it.catatan != '-' %}<div class="text-muted fst-italic">({{ it.catatan }})</div>{% endif %}
+            </td>
+            <td class="text-center">{{ it.qty }}</td>
+            <td class="text-end">{{ it.subtotal|rupiah }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+
+      <div class="small mb-3">
+        <div class="d-flex justify-content-between fw-bold fs-6"><span>Total Bayar</span><span>{{ header.total_bayar|rupiah }}</span></div>
+        {% if (header.metode_pembayaran or 'Tunai') == 'Tunai' %}
+        <div class="d-flex justify-content-between"><span>Tunai Diterima</span><span>{{ header.uang_diterima|rupiah }}</span></div>
+        <div class="d-flex justify-content-between text-success fw-semibold"><span>Kembalian</span><span>{{ header.kembalian|rupiah }}</span></div>
+        {% else %}
+        <div class="d-flex justify-content-between text-success fw-semibold"><span>Dibayar ({{ header.metode_pembayaran }})</span><span>{{ header.uang_diterima|rupiah }}</span></div>
+        {% endif %}
+      </div>
+
+      <div class="d-flex gap-2 no-print">
+        <button onclick="window.print()" class="btn btn-outline-dark w-50"><i class="bi bi-printer me-1"></i>Cetak</button>
+        <a href="{{ back_url }}" class="btn btn-kopi w-50">{{ back_label }}</a>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

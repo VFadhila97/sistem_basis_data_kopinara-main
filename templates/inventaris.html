@@ -1,0 +1,375 @@
+{% extends "base.html" %}
+{% block title %}Inventaris Bahan Baku - KopiNara POS{% endblock %}
+{% block content %}
+<div class="row g-4">
+  <!-- Kolom Kiri: Form Barang Masuk/Keluar & Tambah Bahan Baru -->
+  <div class="col-lg-4">
+    <div class="card card-kopi p-3 mb-4">
+      <h6 class="fw-bold border-bottom pb-2 mb-3">
+        <i class="bi bi-arrow-left-right me-1"></i>Catat Barang Masuk / Keluar
+      </h6>
+      <form method="POST" action="{{ url_for('inventaris') }}">
+        <input type="hidden" name="action" value="mutasi">
+        <div class="mb-2">
+          <label class="form-label small fw-semibold">Pilih Bahan Baku</label>
+          <select name="id_bahan" class="form-select form-select-sm" required>
+            {% for sb in semua_bahan %}
+            <option value="{{ sb.id }}" {% if pilih_bahan_id == sb.id
+              %}selected{% endif %}>
+              {{ sb.nama_bahan }} (Sisa: {{ sb.stok_gudang|angka_stok }} {{
+              sb.satuan }})
+            </option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="row g-2 mb-2">
+          <div class="col-7">
+            <label class="form-label small fw-semibold">Jenis Pencatatan</label>
+            <select name="jenis_perubahan" class="form-select form-select-sm">
+              <option value="masuk">Barang Masuk / Restock (+)</option>
+              <option value="keluar">Barang Keluar / Rusak (-)</option>
+            </select>
+          </div>
+          <div class="col-5">
+            <label class="form-label small fw-semibold">Jumlah</label>
+            <input type="number" name="jumlah" step="0.01" min="0.01"
+              max="{{ max_mutasi_sekali }}" placeholder="0.00"
+              class="form-control form-control-sm" required>
+          </div>
+        </div>
+        <div class="mb-3">
+          <label class="form-label small fw-semibold">Alasan /
+            Keterangan</label>
+          <input type="text" name="keterangan"
+            class="form-control form-control-sm"
+            placeholder="Mis. Belanja supplier, bahan basi/rusak"
+            maxlength="200" required>
+        </div>
+        <button type="submit"
+          class="btn btn-sm btn-kopi w-100 fw-semibold">Simpan Perubahan
+          Stok</button>
+      </form>
+    </div>
+
+    <div class="card card-kopi p-3">
+      <h6 class="fw-bold border-bottom pb-2 mb-3">
+        <i class="bi bi-plus-square me-1"></i>Tambah Bahan Baku Baru
+      </h6>
+      <form method="POST" action="{{ url_for('inventaris') }}">
+        <input type="hidden" name="action" value="tambah_bahan">
+        <div class="mb-2">
+          <label class="form-label small fw-semibold">Nama Bahan</label>
+          <input type="text" name="nama_bahan"
+            class="form-control form-control-sm"
+            placeholder="Mis. Susu UHT Full Cream 1L" maxlength="100" required>
+        </div>
+        <div class="mb-2">
+          <label class="form-label small fw-semibold">Satuan
+            (bungkus/kotak/botol/pack)</label>
+          <input type="text" name="satuan" class="form-control form-control-sm"
+            placeholder="Mis. kotak" maxlength="20" required>
+        </div>
+        <div class="row g-2 mb-3">
+          <div class="col-6">
+            <label class="form-label small fw-semibold">Stok Awal</label>
+            <input type="number" name="stok_gudang" step="0.01" min="0"
+              max="{{ max_stok_gudang }}" value="0"
+              class="form-control form-control-sm" required>
+          </div>
+          <div class="col-6">
+            <label class="form-label small fw-semibold">Batas Minimum</label>
+            <input type="number" name="stok_minimum" step="0.01" min="0"
+              max="{{ max_mutasi_sekali }}" value="3"
+              class="form-control form-control-sm" required>
+          </div>
+        </div>
+        <button type="submit"
+          class="btn btn-sm btn-outline-dark w-100 fw-semibold">Daftarkan
+          Bahan</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Kolom Kanan: Tabel Stok Gudang & Riwayat Log -->
+  <div class="col-lg-8">
+    <div class="card card-kopi p-3 mb-4">
+      <!-- Header & Filter Pencarian -->
+      <div
+        class="d-flex flex-wrap justify-content-between align-items-center gap-2 border-bottom pb-3 mb-3">
+        <div>
+          <h5 class="fw-bold mb-0">Stok Bahan Baku Gudang</h5>
+        </div>
+        <form method="GET" action="{{ url_for('inventaris') }}"
+          class="d-flex flex-wrap align-items-center gap-2">
+          <input type="text" name="q" value="{{ q }}"
+            placeholder="Cari nama bahan..."
+            class="form-control form-control-sm" style="width: 170px;">
+          <select name="stok" class="form-select form-select-sm"
+            style="width: 135px;">
+            <option value>Semua Status</option>
+            <option value="kosong" {% if f_stok == 'kosong' %}selected{% endif
+              %}>Stok Kosong</option>
+            <option value="menipis" {% if f_stok == 'menipis' %}selected{% endif
+              %}>Stok Menipis</option>
+            <option value="aman" {% if f_stok == 'aman' %}selected{% endif
+              %}>Stok Aman</option>
+          </select>
+          <button type="submit" class="btn btn-sm btn-kopi px-3">
+            <i class="bi bi-search me-1"></i>Filter
+          </button>
+          {% if q or f_stok %}
+          <a href="{{ url_for('inventaris') }}"
+            class="btn btn-sm btn-outline-secondary"
+            title="Kembalikan ke tampilan awal">
+            <i class="bi bi-arrow-counterclockwise me-1"></i>Reset
+          </a>
+          {% endif %}
+        </form>
+      </div>
+
+      <!-- Strip Ringkasan Status Gudang (Selalu Menghitung Total Keseluruhan & Bisa Diklik) -->
+      <div class="row g-2 mb-3">
+        <div class="col-4">
+          <a
+            href="{{ url_for('inventaris') if f_stok == 'aman' else url_for('inventaris', stok='aman', q=q) }}"
+            class="text-decoration-none border rounded px-3 py-2 d-flex justify-content-between align-items-center {{ 'bg-success-subtle border-success' if f_stok == 'aman' else 'bg-light' }}">
+            <span class="small text-dark fw-semibold">Stok Aman</span>
+            <span class="badge bg-success">{{ ringkasan_stok.aman }}</span>
+          </a>
+        </div>
+        <div class="col-4">
+          <a
+            href="{{ url_for('inventaris') if f_stok == 'menipis' else url_for('inventaris', stok='menipis', q=q) }}"
+            class="text-decoration-none border rounded px-3 py-2 d-flex justify-content-between align-items-center {{ 'bg-warning-subtle border-warning' if f_stok == 'menipis' else 'bg-light' }}">
+            <span class="small text-dark fw-semibold">Menipis</span>
+            <span class="badge bg-warning text-dark">{{ ringkasan_stok.menipis
+              }}</span>
+          </a>
+        </div>
+        <div class="col-4">
+          <a
+            href="{{ url_for('inventaris') if f_stok == 'kosong' else url_for('inventaris', stok='kosong', q=q) }}"
+            class="text-decoration-none border rounded px-3 py-2 d-flex justify-content-between align-items-center {{ 'bg-danger-subtle border-danger' if f_stok == 'kosong' else 'bg-light' }}">
+            <span class="small text-dark fw-semibold">Kosong</span>
+            <span class="badge bg-danger">{{ ringkasan_stok.kosong }}</span>
+          </a>
+        </div>
+      </div>
+
+      <!-- Tabel Daftar Bahan Baku -->
+      <div class="table-responsive">
+        <table class="table table-hover align-middle small mb-0">
+          <thead class="table-light">
+            <tr>
+              <th style="min-width: 185px;">Nama Bahan</th>
+              <th class="text-end" style="min-width: 115px;">Sisa Stok</th>
+              <th class="text-end" style="min-width: 85px;">Min. Alert</th>
+              <th class="text-center" style="min-width: 90px;">Status</th>
+              <th class="text-center" style="min-width: 80px;">Resep</th>
+              <th class="text-end" style="min-width: 210px;">Tambah Cepat /
+                Kelola</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for b in bahan_list %}
+            <tr>
+              <td class="py-2">
+                <div class="fw-semibold text-dark">{{ b.nama_bahan }}</div>
+                <span class="text-muted" style="font-size: 0.75rem;">Satuan: {{
+                  b.satuan }}</span>
+              </td>
+              <td class="text-end fw-bold py-2">{{ b.stok_gudang|angka_stok }}
+                {{ b.satuan }}</td>
+              <td class="text-end text-muted py-2">{{ b.stok_minimum|angka_stok
+                }}</td>
+              <td class="text-center py-2">
+                {% set st_badge = {'kosong':'danger',
+                'menipis':'warning text-dark', 'aman':'success'} %}
+                <span
+                  class="badge bg-{{ st_badge.get(b.status_stok, 'secondary') }} text-uppercase">{{
+                  b.status_stok }}</span>
+              </td>
+              <td class="text-center py-2">
+                <span class="badge bg-light text-dark border">{{
+                  b.jumlah_menu_terkait }} menu</span>
+              </td>
+              <td class="text-end py-2">
+                <div
+                  class="d-inline-flex align-items-center justify-content-end gap-1">
+                  <!-- Tambah Cepat Stok Masuk -->
+                  <form method="POST" action="{{ url_for('inventaris') }}"
+                    style="width: 125px;">
+                    <input type="hidden" name="action" value="quick_mutasi">
+                    <input type="hidden" name="id_bahan" value="{{ b.id }}">
+                    <input type="hidden" name="jenis_perubahan" value="masuk">
+                    <div class="input-group input-group-sm">
+                      <input type="number" name="jumlah" step="0.01" min="0.01"
+                        max="{{ max_mutasi_sekali }}" placeholder="+Qty"
+                        class="form-control" required>
+                      <button type="submit"
+                        class="btn btn-outline-success fw-semibold"
+                        title="Tambah Stok Masuk">
+                        <i class="bi bi-plus-lg"></i>
+                      </button>
+                    </div>
+                  </form>
+
+                  <!-- Tombol Edit Data Bahan -->
+                  <button type="button"
+                    class="btn btn-sm btn-outline-secondary btn-edit-bahan"
+                    title="Ubah Info & Batas Minimum"
+                    data-id="{{ b.id }}"
+                    data-nama="{{ b.nama_bahan }}"
+                    data-satuan="{{ b.satuan }}"
+                    data-min="{{ b.stok_minimum }}">
+                    <i class="bi bi-pencil"></i>
+                  </button>
+
+                  <!-- Tombol Hapus Bahan -->
+                  <form method="POST" action="{{ url_for('inventaris') }}"
+                    class="d-inline"
+                    onsubmit="return confirm('Hapus bahan baku ini secara permanen?');">
+                    <input type="hidden" name="action" value="hapus_bahan">
+                    <input type="hidden" name="id_bahan" value="{{ b.id }}">
+                    <button type="submit" class="btn btn-sm btn-outline-danger"
+                      title="Hapus Bahan">
+                      <i class="bi bi-trash"></i>
+                    </button>
+                  </form>
+                </div>
+              </td>
+            </tr>
+            {% else %}
+            <tr>
+              <td colspan="6" class="text-center text-muted py-4">
+                Tidak ada bahan baku dengan status tersebut. Klik tombol
+                <strong>Reset</strong> untuk menampilkan semua bahan.
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Riwayat Audit Log Perubahan Stok -->
+    <div class="card card-kopi p-3">
+      <div
+        class="d-flex justify-content-between align-items-center border-bottom pb-2 mb-3">
+        <h6 class="fw-bold mb-0"><i class="bi bi-clock-history me-1"></i>30
+          Riwayat Perubahan Stok Terakhir</h6>
+        <small class="text-muted">Tabel <code>perubahan_stok</code></small>
+      </div>
+      <div class="table-responsive"
+        style="max-height: 300px; overflow-y: auto;">
+        <table class="table table-sm table-hover align-middle small mb-0">
+          <thead class="table-light">
+            <tr>
+              <th>Waktu</th>
+              <th>Item</th>
+              <th>Jenis</th>
+              <th class="text-end">Jumlah</th>
+              <th>Keterangan</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for lg in log_stok %}
+            <tr>
+              <td class="text-muted text-nowrap">{{ lg.waktu }}</td>
+              <td>
+                {% if lg.jenis_item == 'produk' %}
+                <span class="badge bg-light text-dark border">Menu</span>
+                {% else %}
+                <span class="badge bg-light text-dark border">Bahan</span>
+                {% endif %}
+                <strong class="ms-1">{{ lg.nama_item }}</strong>
+              </td>
+              <td>
+                {% if lg.jenis_perubahan == 'masuk' %}
+                <span class="badge bg-success">Masuk (+)</span>
+                {% elif lg.jenis_perubahan == 'keluar' %}
+                <span class="badge bg-danger">Keluar (-)</span>
+                {% else %}
+                <span class="badge bg-info text-dark">{{ lg.jenis_perubahan
+                  }}</span>
+                {% endif %}
+              </td>
+              <td class="text-end fw-semibold">{{ lg.jumlah|angka_stok }}</td>
+              <td class="text-muted">{{ lg.keterangan }}</td>
+            </tr>
+            {% else %}
+            <tr>
+              <td colspan="5" class="text-center text-muted py-3">Belum ada
+                riwayat perubahan stok tercatat.</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Modal Edit Bahan Baku -->
+<div class="modal fade" id="modalEditBahan" tabindex="-1"
+  aria-labelledby="modalEditBahanLabel" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <form method="POST" action="{{ url_for('inventaris') }}">
+        <input type="hidden" name="action" value="ubah_bahan">
+        <input type="hidden" name="id_bahan" id="editIdBahan">
+        <div class="modal-header">
+          <h6 class="modal-title fw-bold" id="modalEditBahanLabel">
+            <i class="bi bi-pencil-square me-1"></i>Ubah Informasi Bahan Baku
+          </h6>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"
+            aria-label="Tutup"></button>
+        </div>
+        <div class="modal-body">
+          <div class="mb-3">
+            <label class="form-label small fw-semibold">Nama Bahan Baku</label>
+            <input type="text" name="nama_bahan" id="editNamaBahan"
+              class="form-control form-control-sm" maxlength="100" required>
+          </div>
+          <div class="row g-2">
+            <div class="col-6">
+              <label class="form-label small fw-semibold">Satuan</label>
+              <input type="text" name="satuan" id="editSatuanBahan"
+                class="form-control form-control-sm" maxlength="20" required>
+            </div>
+            <div class="col-6">
+              <label class="form-label small fw-semibold">Batas Minimum
+                Alert</label>
+              <input type="number" name="stok_minimum" id="editMinBahan"
+                step="0.01" min="0" max="{{ max_mutasi_sekali }}"
+                class="form-control form-control-sm" required>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-sm btn-outline-secondary"
+            data-bs-dismiss="modal">Batal</button>
+          <button type="submit" class="btn btn-sm btn-kopi fw-semibold">Simpan
+            Perubahan</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+  document.querySelectorAll('.btn-edit-bahan').forEach(btn => {
+    btn.addEventListener('click', function () {
+      document.getElementById('editIdBahan').value = this.dataset.id;
+      document.getElementById('editNamaBahan').value = this.dataset.nama;
+      document.getElementById('editSatuanBahan').value = this.dataset.satuan;
+      document.getElementById('editMinBahan').value = this.dataset.min;
+      const modalEl = document.getElementById('modalEditBahan');
+      const modal = new bootstrap.Modal(modalEl);
+      modal.show();
+    });
+  });
+</script>
+{% endblock %}

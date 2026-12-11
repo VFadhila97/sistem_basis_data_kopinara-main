@@ -1,0 +1,255 @@
+{% extends "base.html" %}
+{% block title %}Kelola Menu & Kategori - KopiNara POS{% endblock %}
+{% block content %}
+<div class="row g-4">
+  <!-- Kolom Kiri: Tambah Menu & Kelola Kategori -->
+  <div class="col-lg-4">
+    <div class="card card-kopi p-3 mb-4">
+      <h6 class="fw-bold border-bottom pb-2 mb-3"><i class="bi bi-plus-circle me-1"></i>Tambah Menu Baru</h6>
+      <form method="POST" action="{{ url_for('kelola_menu') }}">
+        <input type="hidden" name="action" value="tambah">
+        <div class="mb-2">
+          <label class="form-label small fw-semibold">Nama Menu</label>
+          <input type="text" name="nama_produk" class="form-control form-control-sm" maxlength="100" required>
+        </div>
+        <div class="mb-2">
+          <label class="form-label small fw-semibold">Kategori</label>
+          <select name="id_kategori" class="form-select form-select-sm" required>
+            {% for k in kategori_list %}
+            <option value="{{ k.id }}">{{ k.nama_kategori }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="row g-2 mb-3">
+          <div class="col-6">
+            <label class="form-label small fw-semibold">Harga (Rp)</label>
+            <input type="number" name="harga" class="form-control form-control-sm" min="1000" max="{{ max_harga }}" step="500" required>
+          </div>
+          <div class="col-6">
+            <label class="form-label small fw-semibold">Kuota Awal</label>
+            <input type="number" name="stok_kuota" class="form-control form-control-sm" min="0" max="{{ max_stok_kuota }}" value="50" required>
+          </div>
+        </div>
+        <button type="submit" class="btn btn-sm btn-kopi w-100 fw-semibold">Simpan Menu</button>
+      </form>
+    </div>
+
+    <div class="card card-kopi p-3">
+      <div class="d-flex justify-content-between align-items-center border-bottom pb-2 mb-3">
+        <h6 class="fw-bold mb-0"><i class="bi bi-tags me-1"></i>Master Kategori</h6>
+        <span class="badge bg-light text-dark border">{{ kategori_list|length }} Kategori</span>
+      </div>
+
+      <!-- Form Tambah Kategori Baru -->
+      <form method="POST" action="{{ url_for('kelola_menu') }}" class="input-group input-group-sm mb-3">
+        <input type="hidden" name="action" value="kategori_tambah">
+        <input type="text" name="nama_kategori" class="form-control" placeholder="Nama kategori baru..." maxlength="100" required>
+        <button type="submit" class="btn btn-kopi px-3 fw-semibold">
+          <i class="bi bi-plus-lg me-1"></i>Tambah
+        </button>
+      </form>
+
+      <!-- Daftar Kategori (Mode Baca Bersih & Edit Inline) -->
+      <div class="list-group list-group-flush" style="max-height: 520px; overflow-y: auto;">
+        {% for k in kategori_list %}
+        <div class="list-group-item px-1 py-2 kategori-item">
+          <!-- Mode Baca (Default) -->
+          <div class="kategori-view d-flex justify-content-between align-items-center gap-2">
+            <div class="text-truncate">
+              <div class="fw-semibold text-dark small text-truncate" title="{{ k.nama_kategori }}">
+                {{ k.nama_kategori }}
+              </div>
+              <span class="text-muted" style="font-size: 0.75rem;">
+                {{ k.jumlah_menu }} menu terdaftar
+              </span>
+            </div>
+
+            <div class="d-flex align-items-center gap-1 flex-shrink-0">
+              <button type="button" class="btn btn-sm btn-outline-secondary btn-edit-kat" title="Ubah Nama Kategori">
+                <i class="bi bi-pencil"></i>
+              </button>
+              <form method="POST" action="{{ url_for('kelola_menu') }}" class="d-inline form-hapus-kat" data-nama="{{ k.nama_kategori }}">
+                <input type="hidden" name="action" value="kategori_hapus">
+                <input type="hidden" name="id_kategori" value="{{ k.id }}">
+                <button type="submit" class="btn btn-sm btn-outline-danger" title="Hapus Kategori">
+                  <i class="bi bi-trash"></i>
+                </button>
+              </form>
+            </div>
+          </div>
+
+          <!-- Mode Ubah Nama (Tersembunyi sampai tombol edit diklik) -->
+          <form method="POST" action="{{ url_for('kelola_menu') }}" class="kategori-edit d-none mt-1">
+            <input type="hidden" name="action" value="kategori_ubah">
+            <input type="hidden" name="id_kategori" value="{{ k.id }}">
+            <div class="input-group input-group-sm">
+              <input type="text" name="nama_kategori" value="{{ k.nama_kategori }}" class="form-control input-nama-kat" maxlength="100" required>
+              <button type="submit" class="btn btn-success" title="Simpan">
+                <i class="bi bi-check-lg"></i>
+              </button>
+              <button type="button" class="btn btn-outline-secondary btn-batal-kat" title="Batal">
+                <i class="bi bi-x-lg"></i>
+              </button>
+            </div>
+          </form>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+
+  <!-- Kolom Kanan: Daftar Produk -->
+  <div class="col-lg-8">
+    <div class="card card-kopi p-3">
+      <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 border-bottom pb-3 mb-3">
+        <div>
+          <h5 class="fw-bold mb-0">Daftar Menu Produk</h5>
+          <small class="text-muted">Menampilkan {{ produk_list|length }} menu</small>
+        </div>
+        <form method="GET" action="{{ url_for('kelola_menu') }}" class="d-flex flex-wrap align-items-center gap-2">
+          <input type="text" name="q" value="{{ q }}" placeholder="Cari nama menu..." class="form-control form-control-sm" style="width: 170px;">
+          <select name="kategori" class="form-select form-select-sm" style="width: 155px;">
+            <option value="0">Semua Kategori</option>
+            {% for k in kategori_list %}
+            <option value="{{ k.id }}" {% if f_kat == k.id %}selected{% endif %}>{{ k.nama_kategori }}</option>
+            {% endfor %}
+          </select>
+          <select name="status" class="form-select form-select-sm" style="width: 130px;">
+            <option value="">Semua Status</option>
+            <option value="aktif" {% if f_status == 'aktif' %}selected{% endif %}>Aktif</option>
+            <option value="nonaktif" {% if f_status == 'nonaktif' %}selected{% endif %}>Nonaktif</option>
+          </select>
+          <button type="submit" class="btn btn-sm btn-kopi px-3">
+            <i class="bi bi-search me-1"></i>Cari
+          </button>
+          {% if q or f_kat > 0 or f_status %}
+          <a href="{{ url_for('kelola_menu') }}" class="btn btn-sm btn-outline-secondary" title="Kembalikan ke tampilan awal">
+            <i class="bi bi-arrow-counterclockwise me-1"></i>Reset
+          </a>
+          {% endif %}
+        </form>
+      </div>
+
+      <div class="table-responsive">
+        <table class="table table-hover align-middle small mb-0">
+          <thead class="table-light">
+            <tr>
+              <th style="min-width: 165px;">Menu & Kategori</th>
+              <th style="min-width: 155px;">Harga Jual</th>
+              <th class="text-center" style="min-width: 95px;">Sisa Kuota</th>
+              <th style="min-width: 135px;">Restock Kuota</th>
+              <th class="text-center" style="min-width: 100px;">Porsi Bahan</th>
+              <th class="text-end" style="min-width: 135px;">Status / Hapus</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for p in produk_list %}
+            <tr class="{% if p.is_active == 0 %}table-secondary text-muted{% endif %}">
+              <td class="py-2">
+                <div class="fw-bold text-dark mb-1">{{ p.nama_produk }}</div>
+                <span class="badge bg-light text-dark border">{{ p.nama_kategori }}</span>
+              </td>
+              <td class="py-2">
+                <form method="POST" action="{{ url_for('kelola_menu') }}" style="max-width: 155px;">
+                  <input type="hidden" name="action" value="update_harga">
+                  <input type="hidden" name="id_produk" value="{{ p.id }}">
+                  <div class="input-group input-group-sm">
+                    <span class="input-group-text bg-light text-muted px-2">Rp</span>
+                    <input type="number" name="harga_baru" value="{{ p.harga|int }}" min="1000" max="{{ max_harga }}" step="500" class="form-control fw-semibold" aria-label="Harga Baru">
+                    <button type="submit" class="btn btn-outline-success" title="Simpan Harga">
+                      <i class="bi bi-check-lg"></i>
+                    </button>
+                  </div>
+                </form>
+              </td>
+              <td class="text-center py-2">
+                <span class="badge {{ 'bg-danger' if p.stok_kuota <= 5 else ('bg-warning text-dark' if p.stok_kuota <= 15 else 'bg-success') }} fs-6 px-2 py-1">
+                  {{ p.stok_kuota }}
+                </span>
+              </td>
+              <td class="py-2">
+                <form method="POST" action="{{ url_for('kelola_menu') }}" style="max-width: 130px;">
+                  <input type="hidden" name="action" value="restock">
+                  <input type="hidden" name="id_produk" value="{{ p.id }}">
+                  <div class="input-group input-group-sm">
+                    <input type="number" name="tambah_kuota" min="1" max="{{ max_tambah_kuota }}" placeholder="+Qty" class="form-control" required>
+                    <button type="submit" class="btn btn-outline-primary fw-semibold" title="Tambah Kuota">
+                      <i class="bi bi-plus-lg"></i>
+                    </button>
+                  </div>
+                </form>
+              </td>
+              <td class="text-center py-2">
+                {% if p.porsi_bahan is none %}
+                  <a href="{{ url_for('kelola_resep', id_produk=p.id) }}" class="badge bg-warning text-dark text-decoration-none px-2 py-1">Atur Resep</a>
+                {% else %}
+                  <span class="badge bg-info text-dark px-2 py-1">{{ p.porsi_bahan }} porsi</span>
+                {% endif %}
+              </td>
+              <td class="text-end py-2">
+                <div class="d-inline-flex align-items-center gap-1">
+                  <form method="POST" action="{{ url_for('kelola_menu') }}" class="d-inline">
+                    <input type="hidden" name="action" value="toggle_active">
+                    <input type="hidden" name="id_produk" value="{{ p.id }}">
+                    <input type="hidden" name="is_active" value="{{ 0 if p.is_active == 1 else 1 }}">
+                    <button type="submit" class="btn btn-sm {{ 'btn-outline-warning' if p.is_active == 1 else 'btn-outline-success' }}">
+                      {{ 'Nonaktifkan' if p.is_active == 1 else 'Aktifkan' }}
+                    </button>
+                  </form>
+                  <form method="POST" action="{{ url_for('kelola_menu') }}" class="d-inline" onsubmit="return confirm('Hapus permanen menu ini?');">
+                    <input type="hidden" name="action" value="hapus_produk">
+                    <input type="hidden" name="id_produk" value="{{ p.id }}">
+                    <button type="submit" class="btn btn-sm btn-outline-danger" title="Hapus Menu">
+                      <i class="bi bi-trash"></i>
+                    </button>
+                  </form>
+                </div>
+              </td>
+            </tr>
+            {% else %}
+            <tr>
+              <td colspan="6" class="text-center text-muted py-4">
+                Menu tidak ditemukan. Klik tombol <strong>Reset</strong> untuk menampilkan seluruh daftar menu.
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+  document.querySelectorAll('.btn-edit-kat').forEach(btn => {
+    btn.addEventListener('click', function () {
+      const item = this.closest('.kategori-item');
+      item.querySelector('.kategori-view').classList.add('d-none');
+      const editForm = item.querySelector('.kategori-edit');
+      editForm.classList.remove('d-none');
+      const input = editForm.querySelector('.input-nama-kat');
+      input.focus();
+      input.select();
+    });
+  });
+
+  document.querySelectorAll('.btn-batal-kat').forEach(btn => {
+    btn.addEventListener('click', function () {
+      const item = this.closest('.kategori-item');
+      item.querySelector('.kategori-edit').classList.add('d-none');
+      item.querySelector('.kategori-view').classList.remove('d-none');
+    });
+  });
+
+  document.querySelectorAll('.form-hapus-kat').forEach(form => {
+    form.addEventListener('submit', function (e) {
+      const nama = this.dataset.nama || 'ini';
+      if (!confirm('Hapus kategori "' + nama + '"? Kategori yang masih memiliki menu akan ditolak oleh database.')) {
+        e.preventDefault();
+      }
+    });
+  });
+</script>
+{% endblock %}

@@ -1,0 +1,93 @@
+{% extends "base.html" %}
+{% block title %}Resep & Takaran Bahan - KopiNara POS{% endblock %}
+{% block content %}
+<div class="row g-4">
+  <div class="col-lg-5">
+    <div class="card card-kopi p-3">
+      <h5 class="fw-bold border-bottom pb-2 mb-3"><i class="bi bi-diagram-3 me-2"></i>Daftar Menu & Kesiapan Bahan</h5>
+      <div class="list-group list-group-flush small">
+        {% for m in daftar_menu %}
+        <a href="{{ url_for('kelola_resep', id_produk=m.id) }}"
+           class="list-group-item list-group-item-action d-flex justify-content-between align-items-center {% if menu_dipilih and menu_dipilih.id == m.id %}active{% endif %}">
+          <div>
+            <div class="fw-bold">{{ m.nama_produk }}</div>
+            <small class="{% if menu_dipilih and menu_dipilih.id == m.id %}text-light{% else %}text-muted{% endif %}">
+              {{ m.nama_kategori }} • {{ m.jumlah_bahan }} bahan
+            </small>
+          </div>
+          <span class="badge {{ 'bg-light text-dark' if menu_dipilih and menu_dipilih.id == m.id else 'bg-secondary' }}">
+            {{ (m.porsi_bahan ~ ' porsi') if m.porsi_bahan is not none else 'Belum ada resep' }}
+          </span>
+        </a>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-7">
+    <div class="card card-kopi p-4">
+      {% if menu_dipilih %}
+      <h5 class="fw-bold mb-1">Komposisi Resep: {{ menu_dipilih.nama_produk }}</h5>
+      <p class="text-muted small mb-3">Setiap transaksi menu ini akan otomatis memotong stok gudang sesuai takaran per porsi berikut.</p>
+
+      <form method="POST" action="{{ url_for('kelola_resep') }}" class="row g-2 align-items-end bg-light p-3 rounded mb-4">
+        <input type="hidden" name="action" value="simpan">
+        <input type="hidden" name="id_produk" value="{{ menu_dipilih.id }}">
+        <div class="col-md-6">
+          <label class="form-label small fw-semibold mb-1">Pilih Bahan Baku</label>
+          <select name="id_bahan" class="form-select form-select-sm" required>
+            {% for b in bahan_list %}
+            <option value="{{ b.id }}">{{ b.nama_bahan }} ({{ b.satuan }})</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="col-md-4">
+          <label class="form-label small fw-semibold mb-1">Takaran per Porsi</label>
+          <input type="number" name="jumlah_pakai" step="0.0001" min="0.0001" max="1000" placeholder="Mis. 0.0180" class="form-control form-control-sm" required>
+        </div>
+        <div class="col-md-2">
+          <button type="submit" class="btn btn-sm btn-kopi w-100">Simpan</button>
+        </div>
+      </form>
+
+      <div class="table-responsive">
+        <table class="table table-sm align-middle small mb-0">
+          <thead class="table-light">
+            <tr>
+              <th>Bahan Baku</th>
+              <th class="text-end">Takaran / Porsi</th>
+              <th class="text-end">Stok Gudang</th>
+              <th class="text-end">Aksi</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for r in resep_list %}
+            <tr>
+              <td class="fw-semibold">{{ r.nama_bahan }}</td>
+              <td class="text-end">{{ r.jumlah_pakai }} {{ r.satuan }}</td>
+              <td class="text-end">{{ r.stok_gudang|angka_stok }} {{ r.satuan }}</td>
+              <td class="text-end">
+                <form method="POST" action="{{ url_for('kelola_resep') }}" class="d-inline">
+                  <input type="hidden" name="action" value="hapus">
+                  <input type="hidden" name="id_produk" value="{{ menu_dipilih.id }}">
+                  <input type="hidden" name="id_bahan" value="{{ r.id_bahan }}">
+                  <button type="submit" class="btn btn-xs btn-outline-danger"><i class="bi bi-trash"></i></button>
+                </form>
+              </td>
+            </tr>
+            {% else %}
+            <tr><td colspan="4" class="text-center text-muted py-4">Menu ini belum memiliki komposisi bahan baku.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+      <div class="text-center text-muted py-5">
+        <i class="bi bi-arrow-left-circle display-6 d-block mb-2"></i>
+        Pilih salah satu menu di panel kiri untuk mengatur takaran resep bahan bakunya.
+      </div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}

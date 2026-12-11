@@ -1,0 +1,645 @@
+{% extends "base.html" %}
+{% block title %}Kasir POS - KopiNara{% endblock %}
+
+{% block extra_css %}
+<style>
+  html {
+    overflow-y: scroll;
+  }
+
+  .pos-toolbar {
+    background: #ffffff;
+    border-radius: 12px;
+    border: 1px solid #e6dfd8;
+  }
+  .toolbar-meta {
+    min-height: 24px;
+  }
+
+  .unified-search-group {
+    display: flex;
+    align-items: stretch;
+    background: #ffffff;
+    border: 1px solid #d5cdc5;
+    border-radius: 10px;
+    overflow: hidden;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  }
+  .unified-search-group:focus-within {
+    border-color: #5c3a21;
+    box-shadow: 0 0 0 0.2rem rgba(92, 58, 33, 0.15);
+  }
+
+  .unified-search-input-wrap {
+    position: relative;
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+  .unified-search-input-wrap .bi-search {
+    position: absolute;
+    left: 12px;
+    top: 50%;
+    transform: translateY(-50%);
+    color: #8c7b70;
+    pointer-events: none;
+  }
+  .unified-search-input-wrap input {
+    width: 100%;
+    height: 100%;
+    border: none !important;
+    box-shadow: none !important;
+    outline: none !important;
+    padding: 7px 42px 7px 36px;
+    font-size: 0.875rem;
+    background: transparent;
+  }
+
+  .shortcut-hint {
+    position: absolute;
+    right: 10px;
+    top: 50%;
+    transform: translateY(-50%);
+    font-size: 0.72rem;
+    color: #8c7b70;
+    background: #f3ece4;
+    border: 1px solid #dfd6cd;
+    border-radius: 4px;
+    padding: 1px 6px;
+    pointer-events: none;
+  }
+  .btn-clear-search {
+    position: absolute;
+    right: 10px;
+    top: 50%;
+    transform: translateY(-50%);
+    border: none;
+    background: transparent;
+    color: #8c7b70;
+    display: none;
+    padding: 0 4px;
+    line-height: 1;
+  }
+  .btn-clear-search:hover {
+    color: #2c1e16;
+  }
+
+  .unified-divider {
+    width: 1px;
+    background-color: #e2dad2;
+    margin: 6px 0;
+    flex-shrink: 0;
+  }
+
+  .unified-select-wrap {
+    flex: 0 0 215px;
+    max-width: 48%;
+  }
+  .unified-select-wrap select {
+    width: 100%;
+    height: 100%;
+    border: none !important;
+    box-shadow: none !important;
+    outline: none !important;
+    background-color: #faf7f4;
+    color: #3d2b1f;
+    font-size: 0.85rem;
+    font-weight: 500;
+    padding: 7px 32px 7px 12px;
+    cursor: pointer;
+  }
+  .unified-select-wrap select:hover {
+    background-color: #f3ece4;
+  }
+
+  .menu-area-wrapper {
+    min-height: 460px;
+  }
+  .menu-card {
+    transition: transform 0.15s ease, box-shadow 0.15s ease;
+    border-radius: 12px;
+  }
+  .menu-card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 6px 16px rgba(44, 30, 22, 0.09);
+  }
+  .menu-card.habis {
+    opacity: 0.6;
+    background-color: #f8f6f4;
+  }
+  .menu-title {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    min-height: 2.4em;
+  }
+
+  /* Tombol Pilihan Metode Pembayaran */
+  .pay-method-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 6px;
+  }
+  .pay-method-btn {
+    border: 1px solid #d5cdc5;
+    background: #ffffff;
+    color: #3d2b1f;
+    border-radius: 8px;
+    padding: 6px 8px;
+    font-size: 0.8rem;
+    font-weight: 500;
+    text-align: left;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    transition: all 0.15s ease;
+  }
+  .pay-method-btn:hover {
+    background: #f5efe9;
+    border-color: #5c3a21;
+  }
+  .pay-method-btn.active {
+    background: #5c3a21;
+    border-color: #5c3a21;
+    color: #ffffff;
+    font-weight: 600;
+  }
+
+  /* Bingkai QRIS di Modal */
+  .qris-box {
+    border: 2px dashed #5c3a21;
+    border-radius: 14px;
+    background: #fcfaf7;
+    padding: 16px;
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="row g-4 align-items-start">
+  <!-- Kolom Kiri: Toolbar Terpadu & Daftar Menu -->
+  <div class="col-lg-8">
+    <div class="pos-toolbar p-3 mb-3 shadow-sm">
+      <div class="row g-2 align-items-center">
+        <div class="col-md-9">
+          <div class="unified-search-group">
+            <div class="unified-search-input-wrap">
+              <i class="bi bi-search"></i>
+              <input type="text" id="searchMenu" placeholder="Cari menu...">
+              <span class="shortcut-hint" id="shortcutHint">/</span>
+              <button type="button" id="clearSearch" class="btn-clear-search" title="Hapus pencarian">
+                <i class="bi bi-x-circle-fill"></i>
+              </button>
+            </div>
+            <div class="unified-divider"></div>
+            <div class="unified-select-wrap">
+              <select id="katSelect" class="form-select form-select-sm rounded-0">
+                <option value="all">Semua Kategori ({{ kategori_list|length }})</option>
+                {% for k in kategori_list %}
+                <option value="{{ k.id }}">{{ k.nama_kategori }}</option>
+                {% endfor %}
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <div class="col-md-3 d-flex align-items-center justify-content-md-end">
+          <div class="form-check form-switch mb-0">
+            <input class="form-check-input" type="checkbox" id="onlyAvailable">
+            <label class="form-check-label small text-nowrap" for="onlyAvailable">Tersedia saja</label>
+          </div>
+        </div>
+      </div>
+
+      <div class="d-flex justify-content-between align-items-center mt-2 pt-2 border-top small text-muted toolbar-meta">
+        <span>Menampilkan <strong id="visibleCount">{{ produk_list|length }}</strong> dari {{ produk_list|length }} menu</span>
+        <button type="button" id="resetFilterBtn" class="btn btn-link btn-sm p-0 text-decoration-none text-danger invisible">
+          <i class="bi bi-arrow-counterclockwise"></i> Reset filter
+        </button>
+      </div>
+    </div>
+
+    <!-- Grid Kartu Menu -->
+    <div class="menu-area-wrapper">
+      <div class="row g-3" id="menuGrid">
+        {% for p in produk_list %}
+        <div class="col-sm-6 col-md-4 menu-item"
+             data-kat="{{ p.id_kategori }}"
+             data-nama="{{ p.nama_produk|lower }}"
+             data-kategori-nama="{{ p.nama_kategori|lower }}"
+             data-stok="{{ p.stok_kuota }}">
+          <div class="card card-kopi menu-card h-100 p-3 d-flex flex-column justify-content-between {% if p.stok_kuota <= 0 %}habis{% endif %}">
+            <div>
+              <div class="d-flex justify-content-between align-items-center gap-1 mb-2" style="min-height: 22px;">
+                <span class="badge bg-light text-dark border text-truncate" style="max-width: 72%;">{{ p.nama_kategori }}</span>
+                {% if p.stok_kuota <= 0 %}
+                <span class="badge bg-danger">Habis</span>
+                {% elif p.stok_kuota <= 5 %}
+                <span class="badge bg-warning text-dark">Sisa {{ p.stok_kuota }}</span>
+                {% endif %}
+              </div>
+              <h6 class="fw-bold mb-1 menu-title">{{ p.nama_produk }}</h6>
+              <div class="text-primary fw-bold mb-2">{{ p.harga|rupiah }}</div>
+            </div>
+            <div class="d-flex justify-content-between align-items-center pt-2 border-top">
+              <small class="text-muted">Kuota: <strong>{{ p.stok_kuota }}</strong></small>
+              <button type="button" class="btn btn-sm btn-kopi btn-add-cart"
+                data-id="{{ p.id }}"
+                data-nama="{{ p.nama_produk }}"
+                data-harga="{{ p.harga }}"
+                data-stok="{{ p.stok_kuota }}"
+                {% if p.stok_kuota <= 0 %}disabled{% endif %}>
+                <i class="bi bi-plus-lg"></i> Tambah
+              </button>
+            </div>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+
+      <div id="emptyMenuNotice" class="card card-kopi p-5 text-center text-muted" style="display: none;">
+        <i class="bi bi-search display-6 mb-2 d-block"></i>
+        <div class="fw-semibold">Menu tidak ditemukan</div>
+        <small>Coba ubah kata kunci pencarian atau pilih <strong>Semua Kategori</strong>.</small>
+      </div>
+    </div>
+  </div>
+
+  <!-- Kolom Kanan: Keranjang Pesanan -->
+  <div class="col-lg-4">
+    <div class="card card-kopi p-3 sticky-top" style="top: 76px;">
+      <h5 class="fw-bold border-bottom pb-2 mb-3"><i class="bi bi-cart3 me-2"></i>Keranjang Pesanan</h5>
+      <div id="cartList" class="mb-3" style="max-height: 280px; overflow-y: auto;">
+        <p class="text-muted text-center small py-4 mb-0">Belum ada menu dipilih.</p>
+      </div>
+
+      <form method="POST" action="{{ url_for('pos_checkout') }}" id="checkoutForm">
+        <input type="hidden" name="cart_json" id="cartJsonInput">
+        <input type="hidden" name="metode_pembayaran" id="metodePembayaranInput" value="Tunai">
+
+        <div class="mb-2">
+          <label class="form-label small fw-semibold mb-1">Tipe Pesanan</label>
+          <select name="tipe_pesanan" id="tipePesananSelect" class="form-select form-select-sm">
+            <option value="Dine-In">Dine-In (Makan di Tempat)</option>
+            <option value="Takeaway">Takeaway (Bawa Pulang)</option>
+          </select>
+        </div>
+
+        <div class="mb-2">
+          <label class="form-label small fw-semibold mb-1">Metode Pembayaran</label>
+          <div class="pay-method-grid" id="payMethodGroup">
+            <button type="button" class="pay-method-btn active" data-method="Tunai">
+              <i class="bi bi-cash-coin"></i> Tunai
+            </button>
+            <button type="button" class="pay-method-btn" data-method="QRIS">
+              <i class="bi bi-qr-code-scan"></i> QRIS
+            </button>
+            <button type="button" class="pay-method-btn" data-method="Kartu Debit/Kredit">
+              <i class="bi bi-credit-card"></i> Kartu Debit/Kredit
+            </button>
+            <button type="button" class="pay-method-btn" data-method="Transfer / E-Wallet">
+              <i class="bi bi-wallet2"></i> Transfer / E-Wallet
+            </button>
+          </div>
+        </div>
+
+        <div class="d-flex justify-content-between align-items-center bg-light p-2 rounded mb-2">
+          <span class="fw-semibold">Total Bayar</span>
+          <span class="fs-5 fw-bold text-success" id="totalDisplay">Rp 0</span>
+        </div>
+
+        <!-- Panel Khusus Tunai -->
+        <div id="cashPaymentPanel">
+          <div class="mb-2">
+            <label class="form-label small fw-semibold mb-1">Uang Tunai Diterima (Rp)</label>
+            <input type="number" name="uang_diterima" id="uangDiterima" class="form-control form-control-sm" min="0" step="500" required>
+            <div class="d-flex flex-wrap gap-1 mt-1">
+              <button type="button" class="btn btn-outline-secondary py-0 px-2 small quick-cash" data-mode="exact">Uang Pas</button>
+              <button type="button" class="btn btn-outline-secondary py-0 px-2 small quick-cash" data-val="20000">20rb</button>
+              <button type="button" class="btn btn-outline-secondary py-0 px-2 small quick-cash" data-val="50000">50rb</button>
+              <button type="button" class="btn btn-outline-secondary py-0 px-2 small quick-cash" data-val="100000">100rb</button>
+            </div>
+          </div>
+          <div class="d-flex justify-content-between align-items-center mb-3 small">
+            <span>Estimasi Kembalian:</span>
+            <strong id="kembalianDisplay">Rp 0</strong>
+          </div>
+        </div>
+
+        <!-- Panel Info Non-Tunai -->
+        <div id="nonCashPaymentPanel" class="alert alert-info py-2 px-3 small mb-3" style="display: none;">
+          <i class="bi bi-qr-code me-1"></i>
+          Klik tombol di bawah untuk menampilkan pop-up konfirmasi <strong id="nonCashLabel">QRIS</strong>.
+        </div>
+
+        <button type="submit" id="btnSubmitPay" class="btn btn-success w-100 fw-bold py-2">
+          <i class="bi bi-check2-circle me-1"></i> Proses Pembayaran
+        </button>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- Pop-up (Modal) Konfirmasi Pembayaran Non-Tunai -->
+<div class="modal fade" id="nonCashModal" tabindex="-1" aria-labelledby="nonCashModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content border-0 shadow-lg" style="border-radius: 16px;">
+      <div class="modal-header text-white" style="background: linear-gradient(135deg, #2c1e16, #5c3a21); border-radius: 16px 16px 0 0;">
+        <h5 class="modal-title fw-bold" id="nonCashModalLabel">
+          <i class="bi bi-shield-check me-2 text-warning"></i>Konfirmasi Pembayaran <span id="modalMethodTitle">QRIS</span>
+        </h5>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Tutup"></button>
+      </div>
+      <div class="modal-body p-4 text-center">
+        <div class="small text-muted mb-1">Total Tagihan Pelanggan</div>
+        <div class="fs-2 fw-bold text-success mb-3" id="modalTotalAmount">Rp 0</div>
+
+        <!-- Konten Khusus QRIS -->
+        <div id="modalQrisSection" class="qris-box mb-3">
+          <div class="fw-bold text-dark small mb-1">QRIS — KopiNara Coffee Shop</div>
+          <div class="text-muted" style="font-size: 0.72rem;">NMID: ID1020260588912 • A01</div>
+          <!-- Ilustrasi Kode QR SVG -->
+          <div class="my-3 d-inline-block p-2 bg-white border rounded shadow-sm">
+            <svg width="160" height="160" viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
+              <rect width="100" height="100" fill="#ffffff"/>
+              <!-- Corner Finders -->
+              <path d="M10,10 h26 v26 h-26 z M15,15 v16 h16 v-16 z M19,19 h8 v8 h-8 z" fill="#2c1e16"/>
+              <path d="M64,10 h26 v26 h-26 z M69,15 v16 h16 v-16 z M73,19 h8 v8 h-8 z" fill="#2c1e16"/>
+              <path d="M10,64 h26 v26 h-26 z M15,69 v16 h16 v-16 z M19,73 h8 v8 h-8 z" fill="#2c1e16"/>
+              <!-- Data Modules -->
+              <rect x="42" y="12" width="5" height="5" fill="#2c1e16"/>
+              <rect x="52" y="12" width="5" height="10" fill="#2c1e16"/>
+              <rect x="42" y="24" width="10" height="5" fill="#2c1e16"/>
+              <rect x="12" y="42" width="10" height="5" fill="#2c1e16"/>
+              <rect x="28" y="42" width="5" height="15" fill="#2c1e16"/>
+              <rect x="40" y="40" width="20" height="20" rx="3" fill="#5c3a21"/>
+              <text x="50" y="53" font-size="8" font-weight="bold" fill="#ffd9a8" text-anchor="middle">QRIS</text>
+              <rect x="66" y="42" width="8" height="5" fill="#2c1e16"/>
+              <rect x="80" y="42" width="10" height="10" fill="#2c1e16"/>
+              <rect x="66" y="54" width="5" height="12" fill="#2c1e16"/>
+              <rect x="42" y="66" width="12" height="5" fill="#2c1e16"/>
+              <rect x="42" y="78" width="5" height="12" fill="#2c1e16"/>
+              <rect x="54" y="74" width="10" height="10" fill="#2c1e16"/>
+              <rect x="70" y="70" width="8" height="8" fill="#2c1e16"/>
+              <rect x="82" y="66" width="8" height="14" fill="#2c1e16"/>
+              <rect x="70" y="84" width="20" height="6" fill="#2c1e16"/>
+            </svg>
+          </div>
+          <div class="small text-muted">
+            Arahkan pelanggan untuk memindai kode QR di atas, lalu pastikan notifikasi pembayaran masuk sebelum menekan konfirmasi.
+          </div>
+        </div>
+
+        <!-- Konten Khusus Kartu / Transfer -->
+        <div id="modalOtherNonCashSection" class="alert alert-light border text-start small mb-3" style="display: none;">
+          <div class="fw-semibold mb-1"><i class="bi bi-receipt me-1 text-primary"></i>Verifikasi Transaksi Non-Tunai:</div>
+          <ul class="mb-0 ps-3">
+            <li>Pastikan nominal pada mesin EDC / bukti transfer sesuai dengan <strong>Total Tagihan</strong> di atas.</li>
+            <li>Pastikan status transaksi sudah <strong>APPROVED / BERHASIL</strong> sebelum menyimpan pesanan.</li>
+          </ul>
+        </div>
+      </div>
+      <div class="modal-footer bg-light border-0 d-flex justify-content-between">
+        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Batal</button>
+        <button type="button" id="btnConfirmNonCash" class="btn btn-success fw-bold px-4">
+          <i class="bi bi-check-circle-fill me-1"></i> Konfirmasi Lunas & Cetak Struk
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+  let cart = [];
+  let selectedMethod = 'Tunai';
+  let nonCashConfirmed = false;
+  let nonCashModalInstance = null;
+
+  document.addEventListener('DOMContentLoaded', function () {
+    const modalEl = document.getElementById('nonCashModal');
+    if (modalEl && window.bootstrap) {
+      nonCashModalInstance = new bootstrap.Modal(modalEl);
+    }
+  });
+
+  function formatRp(n) {
+    return 'Rp ' + Math.round(n).toLocaleString('id-ID');
+  }
+
+  function getCartTotal() {
+    return cart.reduce((acc, i) => acc + i.harga * i.qty, 0);
+  }
+
+  function addToCart(id, nama, harga, maxStok) {
+    const found = cart.find(i => i.id === id);
+    if (found) {
+      if (found.qty >= maxStok) {
+        alert('Jumlah melebihi sisa kuota menu (' + maxStok + ').');
+        return;
+      }
+      found.qty += 1;
+    } else {
+      cart.push({ id, nama, harga: Number(harga), qty: 1, catatan: '-' });
+    }
+    renderCart();
+  }
+
+  function updateQty(idx, delta) {
+    cart[idx].qty += delta;
+    if (cart[idx].qty <= 0) cart.splice(idx, 1);
+    renderCart();
+  }
+
+  function updateNote(idx, val) {
+    cart[idx].catatan = val || '-';
+    document.getElementById('cartJsonInput').value = JSON.stringify(cart);
+  }
+
+  function renderCart() {
+    const container = document.getElementById('cartList');
+    const total = getCartTotal();
+    if (cart.length === 0) {
+      container.innerHTML = '<p class="text-muted text-center small py-4 mb-0">Belum ada menu dipilih.</p>';
+    } else {
+      container.innerHTML = cart.map((item, idx) => {
+        const sub = item.harga * item.qty;
+        return `
+          <div class="border rounded p-2 mb-2 bg-white">
+            <div class="d-flex justify-content-between align-items-start">
+              <div class="small fw-bold">${item.nama}</div>
+              <div class="small fw-semibold text-primary">${formatRp(sub)}</div>
+            </div>
+            <div class="d-flex align-items-center gap-2 my-1">
+              <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2" onclick="updateQty(${idx}, -1)">-</button>
+              <span class="small fw-bold">${item.qty}</span>
+              <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2" onclick="updateQty(${idx}, 1)">+</button>
+              <input type="text" class="form-control form-control-sm" placeholder="Catatan (mis. Less sugar)"
+                value="${item.catatan === '-' ? '' : item.catatan}" onchange="updateNote(${idx}, this.value)">
+            </div>
+          </div>`;
+      }).join('');
+    }
+    document.getElementById('totalDisplay').textContent = formatRp(total);
+    document.getElementById('cartJsonInput').value = JSON.stringify(cart);
+    syncPaymentState();
+  }
+
+  function syncPaymentState() {
+    const total = getCartTotal();
+    const uangInput = document.getElementById('uangDiterima');
+    if (selectedMethod !== 'Tunai') {
+      uangInput.value = total;
+    }
+    hitungKembalian();
+  }
+
+  function hitungKembalian() {
+    const total = getCartTotal();
+    const bayar = Number(document.getElementById('uangDiterima').value || 0);
+    const kembali = bayar - total;
+    const el = document.getElementById('kembalianDisplay');
+    el.textContent = kembali >= 0 ? formatRp(kembali) : 'Kurang ' + formatRp(Math.abs(kembali));
+    el.className = kembali >= 0 ? 'text-success' : 'text-danger';
+  }
+
+  // Ganti metode pembayaran
+  document.querySelectorAll('#payMethodGroup .pay-method-btn').forEach(btn => {
+    btn.addEventListener('click', function () {
+      document.querySelectorAll('#payMethodGroup .pay-method-btn').forEach(b => b.classList.remove('active'));
+      this.classList.add('active');
+      selectedMethod = this.dataset.method;
+      nonCashConfirmed = false;
+      document.getElementById('metodePembayaranInput').value = selectedMethod;
+
+      const isCash = selectedMethod === 'Tunai';
+      document.getElementById('cashPaymentPanel').style.display = isCash ? 'block' : 'none';
+      document.getElementById('nonCashPaymentPanel').style.display = isCash ? 'none' : 'block';
+      document.getElementById('nonCashLabel').textContent = selectedMethod;
+
+      const uangInput = document.getElementById('uangDiterima');
+      if (isCash) {
+        uangInput.value = '';
+        uangInput.required = true;
+      } else {
+        uangInput.value = getCartTotal();
+        uangInput.required = false;
+      }
+      hitungKembalian();
+    });
+  });
+
+  // Intersep submit form untuk memunculkan pop-up jika metode pembayaran bukan Tunai
+  document.getElementById('checkoutForm').addEventListener('submit', function (e) {
+    if (cart.length === 0) {
+      e.preventDefault();
+      alert('Keranjang belanja masih kosong! Pilih minimal 1 menu.');
+      return;
+    }
+
+    if (selectedMethod !== 'Tunai' && !nonCashConfirmed) {
+      e.preventDefault();
+      const total = getCartTotal();
+      document.getElementById('uangDiterima').value = total;
+      document.getElementById('modalMethodTitle').textContent = selectedMethod;
+      document.getElementById('modalTotalAmount').textContent = formatRp(total);
+
+      const isQris = selectedMethod === 'QRIS';
+      document.getElementById('modalQrisSection').style.display = isQris ? 'block' : 'none';
+      document.getElementById('modalOtherNonCashSection').style.display = isQris ? 'none' : 'block';
+
+      if (nonCashModalInstance) {
+        nonCashModalInstance.show();
+      }
+    }
+  });
+
+  // Konfirmasi pelunasan dari dalam modal
+  document.getElementById('btnConfirmNonCash').addEventListener('click', function () {
+    nonCashConfirmed = true;
+    if (nonCashModalInstance) {
+      nonCashModalInstance.hide();
+    }
+    document.getElementById('checkoutForm').submit();
+  });
+
+  // Tombol nominal tunai cepat
+  document.querySelectorAll('.quick-cash').forEach(btn => {
+    btn.addEventListener('click', function () {
+      const uangInput = document.getElementById('uangDiterima');
+      uangInput.value = this.dataset.mode === 'exact' ? getCartTotal() : Number(this.dataset.val);
+      hitungKembalian();
+    });
+  });
+
+  function filterMenuGrid() {
+    const searchInput = document.getElementById('searchMenu');
+    const clearBtn = document.getElementById('clearSearch');
+    const shortcutHint = document.getElementById('shortcutHint');
+    const resetBtn = document.getElementById('resetFilterBtn');
+    const activeKat = document.getElementById('katSelect').value;
+    const onlyAvailable = document.getElementById('onlyAvailable').checked;
+    const kw = searchInput.value.trim().toLowerCase();
+
+    clearBtn.style.display = kw.length > 0 ? 'block' : 'none';
+    shortcutHint.style.display = kw.length > 0 ? 'none' : 'block';
+
+    const hasFilter = kw.length > 0 || activeKat !== 'all' || onlyAvailable;
+    resetBtn.classList.toggle('invisible', !hasFilter);
+
+    let visibleCount = 0;
+    document.querySelectorAll('.menu-item').forEach(el => {
+      const matchKat = (activeKat === 'all' || el.dataset.kat === activeKat);
+      const matchText = el.dataset.nama.includes(kw) || el.dataset.kategoriNama.includes(kw);
+      const matchStok = !onlyAvailable || Number(el.dataset.stok) > 0;
+      const show = matchKat && matchText && matchStok;
+
+      el.style.display = show ? '' : 'none';
+      if (show) visibleCount++;
+    });
+
+    document.getElementById('visibleCount').textContent = visibleCount;
+    document.getElementById('menuGrid').style.display = visibleCount === 0 ? 'none' : '';
+    document.getElementById('emptyMenuNotice').style.display = visibleCount === 0 ? 'block' : 'none';
+  }
+
+  document.getElementById('uangDiterima').addEventListener('input', hitungKembalian);
+  document.getElementById('searchMenu').addEventListener('input', filterMenuGrid);
+  document.getElementById('katSelect').addEventListener('change', filterMenuGrid);
+  document.getElementById('onlyAvailable').addEventListener('change', filterMenuGrid);
+
+  document.getElementById('clearSearch').addEventListener('click', function () {
+    const searchInput = document.getElementById('searchMenu');
+    searchInput.value = '';
+    searchInput.focus();
+    filterMenuGrid();
+  });
+
+  document.getElementById('resetFilterBtn').addEventListener('click', function () {
+    document.getElementById('searchMenu').value = '';
+    document.getElementById('katSelect').value = 'all';
+    document.getElementById('onlyAvailable').checked = false;
+    filterMenuGrid();
+  });
+
+  document.addEventListener('keydown', function (e) {
+    if (e.key === '/' && !['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName)) {
+      e.preventDefault();
+      document.getElementById('searchMenu').focus();
+    }
+  });
+
+  document.querySelectorAll('.btn-add-cart').forEach(btn => {
+    btn.addEventListener('click', function () {
+      addToCart(
+        Number(this.dataset.id),
+        this.dataset.nama,
+        Number(this.dataset.harga),
+        Number(this.dataset.stok)
+      );
+    });
+  });
+</script>
+{% endblock %}
